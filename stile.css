@@ -150,3 +150,11 @@ html{background:var(--bg)}
 @media(max-width:680px){.materie{grid-template-columns:minmax(0,1fr);gap:12px}.mat,.mat:nth-child(-n+2){grid-column:auto;display:grid;grid-template-columns:104px minmax(0,1fr);align-items:center}.mat svg{height:104px;padding:14px 0 14px 14px}.mat>span{padding:16px 18px}.mat h2{font-size:23px}.mat small{margin:3px 0 10px;font-size:14px}
 #principale .hero .w{grid-template-columns:minmax(0,1fr) 116px;padding-block:24px;gap:14px}#principale .hero svg{order:0;max-width:none}#principale .hero h1{font-size:clamp(28px,8.4vw,40px)}#principale .hero p{margin:10px 0 0;font-size:16px;line-height:1.45}}
 @media(max-width:480px){.era li.ok{grid-template-columns:minmax(0,1fr)}.top{padding-top:calc(8px + env(safe-area-inset-top,0px))}}
+/* ascolta */
+.ascolta{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-bottom-width:3px;border-radius:14px;padding:9px 18px;font-weight:700;font-size:16px}.ascolta::before{content:"";border:solid transparent;border-width:8px 0 8px 13px;border-left-color:var(--red)}
+#testata .sotto{margin:0}.ascolto .ascolta{display:none}#cuffia{display:grid;place-items:center}.ascolto #cuffia{background:var(--red);border-color:var(--red);color:var(--bg)}
+#testo .ora:not(.conv,.conto,.ric,.catena,figure){border-radius:12px;box-shadow:0 0 0 9px var(--tint);background-color:var(--tint)}#testo .ora:is(.conv,.ric,figure){box-shadow:0 0 0 4px var(--bg),0 0 0 7px var(--red)}#testo figure.ora{border-radius:18px}#testo .catena.ora li{outline:3px solid var(--red);outline-offset:2px}
+#lettore{position:fixed;inset:auto 0 0;z-index:4;background:var(--por);color:#fff;border-radius:22px 22px 0 0;padding:12px 18px calc(12px + env(safe-area-inset-bottom,0px))}
+#lettore>div{display:flex;justify-content:space-between;align-items:center;max-width:420px;margin:auto}#lettore button{width:48px;height:48px;display:grid;place-items:center;border-radius:50%;padding:0;font-weight:700}#lettore :focus-visible{outline-color:var(--go)}
+#lettore #pausa{width:60px;height:60px;background:var(--go);color:var(--gi)}#pausa svg{width:30px;height:30px}#pausa .r,#pausa.ferma .p{display:none}#pausa.ferma .r{display:block}#msg{margin:0 auto 10px;max-width:420px;font-size:15px;line-height:1.4;text-align:center}
+@media(max-width:360px){.top{gap:6px}.top button{width:40px;height:40px;min-height:40px}}

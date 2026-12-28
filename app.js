@@ -130,7 +130,7 @@ const resta=()=>{const b=blocchi[pos-1].b;return b[0]==='mappa'&&tappa<b[1].leng
 function barra(){
   const n=CAP[corrente].parti.length,ora=blocchi[pos-1].parte,fine=pos===blocchi.length;
   $('seg').querySelectorAll('b').forEach((b,i)=>{const t=blocchi.filter(x=>x.parte===i);b.style.width=100*t.filter(x=>x.el).length/t.length+'%'});
-  $('n').textContent=`${ora+1}/${n}`;$('giu').hidden=fine;$('testo').classList.toggle('finito',fine);if(fine)chiusura();
+  $('n').textContent=`${ora+1}/${n}`;$('giu').hidden=fine||asc.on;$('testo').classList.toggle('finito',fine);if(fine)chiusura();
 }
 function aggiungi(){
   const c=CAP[corrente],x=blocchi[pos];pos++;tappa=0;x.el=crea(x.b,c,pos-1);x.el.classList.add('nuovo');$('testo').append(x.el);
@@ -145,10 +145,10 @@ function avanti(){
   const r=e.getBoundingClientRect(),cima=r.top-innerHeight*.3;scrollBy({top:Math.max(0,r.height>innerHeight*.5?r.top-84:cima),behavior:dolce()});
 }
 function apri(id){
-  const c=CAP[id],s=st.cap[id]||{};corrente=id;pos=tappa=giuste=risposte=0;
+  ferma();const c=CAP[id],s=st.cap[id]||{};corrente=id;pos=tappa=giuste=risposte=0;
   blocchi=c.parti.flatMap(([t,bb],i)=>[...(t?[['h',t]]:[]),...bb].map(b=>({b,parte:i})));const p=c.parti.length-1;blocchi.push({b:['fonti'],parte:p},{b:['fine'],parte:p});
   $('seg').innerHTML=c.parti.map(()=>'<i><b></b></i>').join('');const d=DOVE[id],K=c.copertina;
-  $('testo').innerHTML=`${K?.[0]==='#'?disegno(K.slice(1)).replace('<svg','<svg class="cop foto"'):K?`<img class="cop foto" src="${FOTO[K].f}" alt="${FOTO[K].c}">`:`<svg class="cop" viewBox="0 0 400 400" aria-hidden="true"><use href="#emb-${d.m.id}"/></svg>`}<p class="data">${c.quando} · ${c.minuti} minuti di lettura</p><h1>${c.titolo}</h1><p class="sotto">${c.sotto}</p>${c.agg?`<p class="agg">Aggiornato al ${c.agg}</p>`:''}`;
+  $('testo').innerHTML=`${K?.[0]==='#'?disegno(K.slice(1)).replace('<svg','<svg class="cop foto"'):K?`<img class="cop foto" src="${FOTO[K].f}" alt="${FOTO[K].c}">`:`<svg class="cop" viewBox="0 0 400 400" aria-hidden="true"><use href="#emb-${d.m.id}"/></svg>`}<p class="data">${c.quando} · ${c.minuti} minuti di lettura</p><div id="testata"><h1>${c.titolo}</h1><p class="sotto">${c.sotto}</p></div><button class="ascolta" data-ascolta>Ascolta il capitolo</button>${c.agg?`<p class="agg">Aggiornato al ${c.agg}</p>`:''}`;
   // Se il capitolo era a metà, si riapre dal punto in cui era rimasto.
   const fin=s.letto?1:Math.min(s.pos||1,blocchi.length);do aggiungi();while(pos<fin);
   if(st.ult!==id){st.ult=id;salva()}
@@ -157,12 +157,119 @@ function apri(id){
   if(fin>1){const e=blocchi[pos-1].el;e.scrollIntoView({block:'start'})}else scrollTo(0,0);
 }
 
+// ---- Ascolta: legge tutto il capitolo con la voce italiana del dispositivo e apre da sé le parti nascoste.
+const VOCE=window.speechSynthesis,asc={on:false,pausa:false,k:-1,i:0,pezzi:[],giro:0,falliti:0,inizio:0,ultimo:0,blocco:null};
+const ORD=['','primo','secondo','terzo','quarto','quinto','sesto','settimo','ottavo','nono','decimo','undicesimo','dodicesimo','tredicesimo','quattordicesimo','quindicesimo','sedicesimo','diciassettesimo','diciottesimo','diciannovesimo','ventesimo','ventunesimo','ventiduesimo','ventitreesimo'];
+const romano=r=>{const v={I:1,V:5,X:10};let n=0;for(let i=0;i<r.length;i++)n+=v[r[i]]<(v[r[i+1]]||0)?-v[r[i]]:v[r[i]];return n};
+const ordinale=(r,f)=>{const o=ORD[romano(r)];return o?f?o.replace(/o$/,'a'):o:r};
+const UNITA={'km/h':'chilometri all\'ora','kWh/m²':'chilowattora al metro quadro','kWh/mq':'chilowattora al metro quadro','W/mK':'watt al metro per kelvin','W/m²K':'watt al metro quadro per kelvin','kN/m²':'chilonewton al metro quadro','kg/m³':'chili al metro cubo','N/mm²':'newton al millimetro quadro','m³':'metri cubi','mc':'metri cubi','m²':'metri quadri','mq':'metri quadri','cm²':'centimetri quadri','mm²':'millimetri quadri','km²':'chilometri quadrati','kWh':'chilowattora','kW':'chilowatt','kN':'chilonewton','MPa':'megapascal','km':'chilometri','cm':'centimetri','mm':'millimetri','kg':'chili','°C':'gradi','W':'watt','m':'metri','mln':'milioni','mld':'miliardi'};
+const reUnita=new RegExp('(\\d ?)('+Object.keys(UNITA).sort((a,b)=>b.length-a.length).map(x=>x.replace(/[/²³]/g,'\\$&')).join('|')+')(?![\\wà-ù²³/])','g');
+// Trasforma date, sigle, numeri romani e simboli in parole che la voce pronuncia bene.
+function pronuncia(t){
+  const S='[IVX]+';
+  return t.replace(/\*/g,'').replace(/\s*\(font[ei] \d[^)]*\)/gi,'').replace(/(^|\. )Font[ei] \d+(?: e \d+)?\.?/g,'$1').replace(/\u00a0/g,' ')
+    .replace(/((?:^|[.!?] )(?:Nel|Dal|Intorno|Verso|Fra|Tra|Fino|Già|Al)[^.!?]{0,30}) a\.\s?C\. (?=[A-ZÀ-Ü])/g,'$1 avanti Cristo ').replace(/a\.\s?C\.(?=\s*(?:$|[A-ZÀ-Ü«]))/g,'avanti Cristo.').replace(/a\.\s?C\./g,'avanti Cristo').replace(/d\.\s?C\.(?=\s*(?:$|[A-ZÀ-Ü«]))/g,'dopo Cristo.').replace(/d\.\s?C\./g,'dopo Cristo')
+    .replace(/\bda I a XII\b/g,'da uno a dodici').replace(/\bcanto I\b/g,'canto primo').replace(/\bArtemis II\b/g,'Artemis due').replace(/\bMalcolm X\b/g,'Malcolm ex')
+    .replace(new RegExp(`\\b(${S})(?=(?: secolo|,? e (?:il |l'|del |dell')?${S} secolo))`,'g'),(_,r)=>ordinale(r))
+    .replace(/\b(Carlo|Enrico|Teodosio|Francesco|Leone|Gregorio|Umberto|Pio|Filippo|Giacomo|Guglielmo|Costantino|Napoleone|Ottone|Titolo|titolo) ([IVX])\b/g,(_,a,r)=>a+' '+ordinale(r))
+    .replace(/\b(XX?(?:I[XV]|V?I{0,3})|I[XV]|VI{1,3}|I{2,3})\b/g,(r,_,q,s)=>r.length<2?r:ordinale(r,/^ (disposizione|guerra|crociata|legione|edizione|repubblica)/i.test(s.slice(q+r.length))||/(Caterina|Elisabetta|Cristina|la|una) $/.test(s.slice(0,q))||/legion/.test(s.slice(Math.max(0,q-60),q))))
+    .replace(/mc²/g,'emme ci al quadrato').replace(/CO₂/g,'CO due').replace(reUnita,(_,n,u)=>n.trim()+' '+UNITA[u])
+    .replace(/€ ?\/ ?(mq|m²)/g,'euro al metro quadro').replace(/ ?€/g,' euro')
+    .replace(/\b1°(?! ?C)/g,'primo').replace(/(\d)°/g,'$1 gradi')
+    .replace(/(\d) ?– ?(?=\d)/g,'$1 a ').replace(/\s–\s/g,', ').replace(/–/g,' ')
+    .replace(/(^|[\s(«])[−–-] ?(?=\d)/g,'$1meno ').replace(/ − /g,' meno ').replace(/−/g,'meno ')
+    .replace(/ ?× ?/g,' per ').replace(/ ?÷ ?/g,' diviso ').replace(/ \/ /g,' diviso ').replace(/\b1\/(?=\d)/g,'1 su ').replace(/\bC(\d+)\/(?=\d)/g,'C$1 ').replace(/\b([A-Z])\/(?=\d)/g,'$1').replace(/(\d)\/(?=\d)/g,'$1 barra ').replace(/⁴/g,' alla quarta').replace(/, fonte \d+/g,'').replace(/ ?= ?/g,' uguale ').replace(/ ?≤ ?/g,' fino a ').replace(/ ?≥ ?/g,' almeno ')
+    .replace(/(^|[^+])\+ ?(?=\d)/g,'$1 più ').replace(/ \+ /g,' più ').replace(/: ?\+(?=\.?$|\. )/g,': più').replace(/: ?−(?=\.?$|\. )/g,': meno').replace(/([A-G])\+/g,'$1 più')
+    .replace(/½/g,' e mezzo').replace(/²/g,' al quadrato').replace(/³/g,' al cubo').replace(/λ/g,'lambda').replace(/₂/g,' due').replace(/ ?· ?/g,', ').replace(/ ?→ ?/g,', ').replace(/&/g,' e ')
+    .replace(/([a-zà-ùA-Z])\/(?=[a-zà-ùA-Z])/g,'$1 ').replace(/\becc\./g,'eccetera').replace(/\bart\. ?(?=\d)/g,'articolo ').replace(/\bn\. ?(?=\d)/g,'numero ').replace(/…/g,'. ')
+    .replace(/[«»"“”]/g,'').replace(/\s+([.,;:!?])/g,'$1').replace(/\.([,:])/g,'$1').replace(/([.!?:;,])\s*\.(?=\s|$)/g,'$1').replace(/\s+/g,' ').trim();
+}
+// Il testo di un blocco, con una pausa fra un elemento e l'altro; niente note, crediti e disegni.
+function testoDi(n){
+  let t='';const pausa=s=>{t=t.trimEnd();if(t&&!/[.!?:;,…]$/.test(t))t+=s;t+=' '};
+  const giro=x=>{for(const c of x.childNodes){
+    if(c.nodeType===3){t+=c.data;continue}if(c.nodeType!==1||c.matches('sup,svg,img,summary,.def,.passi,figure small,figcaption small'))continue;
+    if(c.tagName==='BR'){pausa(',');continue}
+    const b=c.isConnected&&!c.matches('.g')&&getComputedStyle(c).display!=='inline';if(b)pausa('.');giro(c);if(b)pausa(c.tagName==='DT'||c.matches('b')?':':'.')}};
+  giro(n);pausa('.');return t.replace(/([.:;,!?])\s*[.:](?=\s)/g,'$1');
+}
+// Frasi brevi: alcune voci si interrompono sui testi lunghi, e dopo una pausa si riparte dall'inizio della frase.
+function frasi(t){
+  const r=[];for(let f of pronuncia(t).split(/(?<=[.!?;]) +(?=[^a-z])/)){
+    while(f.length>220){let q=f.lastIndexOf(', ',220);if(q<60)q=f.lastIndexOf(' ',220);if(q<1)q=220;r.push(f.slice(0,q+1).trim());f=f.slice(q+1)}
+    if(!/[\wà-ù]/i.test(f))continue;const u=r.length-1;if(u>=0&&r[u].length<40&&r[u].length+f.length<160)r[u]+=' '+f;else r.push(f.trim())}
+  return r;
+}
+let vox=null;
+function scegliVoce(){const v=(VOCE?.getVoices()||[]).filter(x=>/^it/i.test(x.lang));
+  const punti=x=>(/premium|enhanced|natural|ottimizzata|siri/i.test(x.name+x.voiceURI)?4:0)+(x.localService?3:0)+(/alice|federica|emma|luca|paola|elsa|isabella|cosimo/i.test(x.name)?2:0)-(/eddy|flo|grandma|grandpa|nonn|reed|rocko|sandy|shelley|eloquence/i.test(x.name+x.voiceURI)?6:0);
+  vox=v.sort((a,b)=>punti(b)-punti(a))[0]||null}
+if(VOCE){scegliVoce();VOCE.addEventListener?.('voiceschanged',scegliVoce)}
+const saltato=k=>['domanda','vf','fonti','fine'].includes(blocchi[k].b[0]);
+const dopo=(k,d)=>{for(k+=d;k>=0&&k<blocchi.length;k+=d)if(!saltato(k))return k;return d<0?-1:blocchi.length};
+let veglia=null;
+async function sveglio(si){try{if(si&&!veglia&&navigator.wakeLock&&!document.hidden){const v=await navigator.wakeLock.request('screen');if(!asc.on||asc.pausa)return v.release();veglia=v;v.addEventListener('release',()=>{if(veglia===v)veglia=null})}else if(!si&&veglia){const v=veglia;veglia=null;await v.release()}}catch{}}
+function comandi(msg){
+  $('lettore').hidden=!asc.on;$('giu').hidden=asc.on||pos===blocchi.length;$('lettura').classList.toggle('ascolto',asc.on);
+  $('pausa').classList.toggle('ferma',asc.pausa);$('pausa').setAttribute('aria-label',asc.pausa?'Riprendi la lettura':'Metti in pausa');$('vel').textContent=String(st.vel||1).replace('.',',')+'×';$('msg').textContent=msg||'';$('msg').hidden=!msg;
+}
+function ferma(){if(!asc.on)return;asc.on=false;asc.giro++;VOCE.cancel();asc.blocco?.classList.remove('ora');asc.blocco=null;clearInterval(asc.guardia);sveglio(false);comandi()}
+function pausa(msg){asc.pausa=true;asc.giro++;VOCE.cancel();sveglio(false);comandi(msg)}
+function dire(attesa){
+  const io=++asc.giro,x=asc.pezzi[asc.i];if(!x)return leggiBlocco(dopo(asc.k,1));
+  if(x.tappa!==undefined&&asc.tappa!==x.tappa){asc.tappa=x.tappa;carta(asc.blocco,blocchi[asc.k].b[1],x.tappa,CAP[corrente]);if(pos-1===asc.k)tappa=Math.max(tappa,x.tappa)}
+  const u=asc.u=new SpeechSynthesisUtterance(x.t);u.lang=vox?.lang||'it-IT';if(vox)u.voice=vox;u.rate=st.vel||1;
+  u.onstart=()=>{if(io===asc.giro){asc.inizio=performance.now();asc.ultimo=asc.inizio}};
+  u.onboundary=()=>{asc.ultimo=performance.now()};
+  // Una frase che «finisce» all'istante non è stata letta (succede a schermo bloccato): si ritenta invece di saltarla.
+  u.onend=()=>{if(io!==asc.giro)return;asc.ultimo=performance.now();if(x.t.length>25&&asc.ultimo-asc.inizio<120){asc.giro++;return}asc.falliti=0;asc.i++;dire()};
+  u.onerror=e=>{if(io!==asc.giro)return;asc.giro++;if(e.error==='not-allowed')pausa('Tocca di nuovo il pulsante per far partire la voce.')};
+  const via=()=>{if(io!==asc.giro)return;asc.inizio=asc.ultimo=performance.now();VOCE.resume();VOCE.speak(u)};
+  if(attesa)setTimeout(via,90);else via();
+}
+function leggiBlocco(k,attesa){
+  asc.blocco?.classList.remove('ora');
+  if(k>=blocchi.length){while(pos<blocchi.length)aggiungi();if(!st.cap[corrente]?.letto)segna(corrente,{pos});ferma();barra();blocchi.at(-1).el.scrollIntoView({block:'center',behavior:dolce()});return}
+  asc.k=k;asc.i=0;asc.tappa=undefined;const c=CAP[corrente];
+  if(k<0){asc.blocco=$('testata');asc.pezzi=frasi(c.titolo+(/[.?!]$/.test(c.titolo)?' ':'. ')+c.sotto).map(t=>({t}))}
+  else{if(pos<=k){while(pos<=k)aggiungi();barra();if(!st.cap[corrente]?.letto)segna(corrente,{pos})}
+    const {b,el:e}=blocchi[k];asc.blocco=e;if(e.tagName==='DETAILS')e.open=true;
+    if(b[0]==='mappa')asc.pezzi=b[1].flatMap((s,j)=>frasi(testoDi(el('p','',ricco(s.t,c)))).map(t=>({t,tappa:j})));
+    else asc.pezzi=(b[0]==='curio'?[{t:'Lo sapevi?'}]:[]).concat(frasi(testoDi(e)).map(t=>({t})))}
+  asc.blocco.classList.add('ora');
+  const r=asc.blocco.getBoundingClientRect();scrollBy({top:r.height>innerHeight*.55?r.top-84:r.top-innerHeight*.25,behavior:dolce()});
+  dire(attesa);
+}
+function ascolta(){
+  if(!VOCE||!window.SpeechSynthesisUtterance){$('avviso').textContent='Su questo dispositivo la lettura ad alta voce non è disponibile.';$('avviso').hidden=false;setTimeout(()=>$('avviso').hidden=true,6000);return}
+  if(asc.on)return ferma();
+  scegliVoce();const altre=VOCE.getVoices().length;
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
+  // Dall'inizio, oppure dal primo blocco visibile se il lettore è già più avanti.
+  let k=-1;if(scrollY>260){k=blocchi.findIndex((x,i)=>x.el&&!saltato(i)&&x.el.getBoundingClientRect().bottom>110);if(k<0||pos===blocchi.length&&blocchi.at(-1).el.getBoundingClientRect().top<innerHeight*.6&&blocchi[k].b[0]==='ricorda')k=-1}
+  asc.on=true;asc.pausa=false;asc.falliti=0;const attesa=VOCE.speaking||VOCE.pending;if(attesa)VOCE.cancel();
+  leggiBlocco(k,attesa);sveglio(true);comandi(altre&&!vox?'Manca una voce italiana: aggiungila nelle impostazioni del dispositivo.':'');
+  // Se la voce si blocca (schermo spento, telefonata, altra app) riprende dalla stessa frase quando si torna qui.
+  clearInterval(asc.guardia);asc.guardia=setInterval(()=>{if(!asc.on||asc.pausa||document.hidden||VOCE.speaking||VOCE.pending||performance.now()-asc.ultimo<2000)return;
+    if(++asc.falliti>3)return pausa('La lettura si è fermata. Tocca il pulsante per riprendere.');dire()},1000);
+}
+const riprendi=()=>{asc.pausa=false;asc.falliti=0;comandi();sveglio(true);dire()};
+const salta=k=>{asc.giro++;VOCE.cancel();asc.pausa=false;asc.falliti=0;comandi();sveglio(true);leggiBlocco(k,true)};
+$('cuffia').onclick=ascolta;$('chiudi').onclick=ferma;
+$('pausa').onclick=()=>asc.pausa?riprendi():pausa();
+$('indietro').onclick=()=>salta(asc.i>0||asc.k<0?asc.k:dopo(asc.k,-1));$('avantiv').onclick=()=>salta(dopo(asc.k,1));
+$('vel').onclick=()=>{const V=[1,1.2,1.4,.8];st.vel=V[(V.indexOf(st.vel||1)+1)%V.length];salva();if(!asc.pausa){asc.giro++;VOCE.cancel();dire(true)}comandi()};
+// Sull'iPhone lo schermo spento ferma la voce: al ritorno si riprende dall'inizio della frase.
+const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1;
+document.addEventListener('visibilitychange',()=>{if(document.hidden||!asc.on||asc.pausa)return;sveglio(true);asc.falliti=0;if(IOS){asc.giro++;VOCE.cancel();dire(true)}});
+addEventListener('pagehide',()=>VOCE?.cancel());
+
 // ---- Navigazione. Indirizzi: vuoto (casa), m-MATERIA, s-MATERIA-SEZIONE, id del capitolo.
 let vista=null,giro=0;const alt={};
 function leggiVista(v){let m;if(DOVE[v])return{t:'c',m:DOVE[v].m};if((m=v.match(/^m-(\w+)$/))&&MM[m[1]])return{t:'m',m:MM[m[1]]};
   if((m=v.match(/^s-(\w+?)-(.+)$/))&&MM[m[1]]){const e=MM[m[1]].indice.find(e=>e[3]===m[2]);if(e)return{t:'s',m:MM[m[1]],e}}return{t:''}}
 async function mostraVista(v){
-  const da=vista,x=leggiVista(v),io=++giro;if(da!==null)alt[da]=scrollY;vista=v;
+  ferma();const da=vista,x=leggiVista(v),io=++giro;if(da!==null)alt[da]=scrollY;vista=v;
   if(x.m&&!(x.m.pronta&&mat===x.m)){const lento=setTimeout(()=>{if(io===giro){DOC.dataset.m=x.m.id;mostra('attesa')}},150);
     try{await carica(x.m)}catch{if(io===giro){clearTimeout(lento);vista=null;$('attesa').innerHTML='Questa materia non si è caricata. Controlla la connessione. <button class="go" data-riprova>Riprova</button>';mostra('attesa')}return}
     clearTimeout(lento);if(io!==giro){return}}
@@ -182,6 +289,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.leggi)vai(d.leggi);else if(d.mId)vai('m-'+d.mId);else if(d.cat)vai(`s-${mat.id}-${d.cat}`);else if('vai' in d)vai(d.vai);
   else if(d.salta)$('ep-'+d.salta).scrollIntoView({behavior:dolce()});
+  else if('ascolta' in d)ascolta();
   else if('inizio' in d){const v=corrente;if(!st.cap[v]?.letto)segna(v,{pos:0,risp:{}});apri(v)}
   else if('riprova' in d){$('attesa').textContent='Apro i capitoli…';rotta()}
   else if('chiudi' in d){$('installa').hidden=true;st.visto=1;salva()}

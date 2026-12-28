@@ -48,8 +48,10 @@
 <main id="materia" hidden></main>
 <main id="categoria" hidden></main>
 <main id="lettura" hidden>
-<div class="top"><button id="torna" aria-label="Chiudi e torna all'indice">✕</button><div class="seg" id="seg"></div><span id="n"></span><button id="aa" aria-label="Cambia la grandezza del testo">Aa</button></div>
+<div class="top"><button id="torna" aria-label="Chiudi e torna all'indice">✕</button><div class="seg" id="seg"></div><span id="n"></span><button id="cuffia" aria-label="Ascolta il capitolo"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><path d="M4 15h3v5H5a1 1 0 0 1-1-1zM20 15h-3v5h2a1 1 0 0 0 1-1z"/></svg></button><button id="aa" aria-label="Cambia la grandezza del testo">Aa</button></div>
 <article id="testo"></article>
+<div id="lettore" role="group" aria-label="Lettura ad alta voce" hidden><p id="msg" role="status" hidden></p><div>
+<button id="vel" aria-label="Cambia la velocità"></button><button id="indietro" aria-label="Paragrafo precedente"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6l-8 6 8 6zM6 6v12"/></svg></button><button id="pausa"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="p" d="M8 5v14M16 5v14"/><path class="r" fill="currentColor" d="M8 5l11 7-11 7z"/></svg></button><button id="avantiv" aria-label="Paragrafo seguente"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l8 6-8 6zM18 6v12"/></svg></button><button id="chiudi" aria-label="Chiudi la lettura ad alta voce">✕</button></div></div>
 <div class="giu" id="giu"><button id="avanti">Continua →</button></div>
 </main>
 <p id="attesa" class="w" role="status" hidden>Apro i capitoli…</p>
