@@ -21,7 +21,7 @@ const el=(tag,cls,html)=>{const e=document.createElement(tag);if(cls)e.className
 // I capitoli di una materia si caricano la prima volta che servono.
 const script={};
 const prendi=f=>script[f]??=new Promise((ok,no)=>{const s=document.createElement('script');s.src=`dati/${f}.js`;s.onload=ok;s.onerror=()=>{delete script[f];s.remove();no(Error(f))};document.head.append(s)});
-async function carica(m){await Promise.all([prendi(m.id),m.mappe&&prendi('mappe')]);
+async function carica(m){await Promise.all([prendi('audio'),prendi(m.id),m.mappe&&prendi('mappe')]);
   if(!m.pronta){$('disegni').insertAdjacentHTML('beforeend',DATI[m.id].s);m.pronta=true}
   if(m.mappe&&!$('coste').childElementCount)$('coste').innerHTML=Object.entries(DATI.mappe).map(([k,x])=>`<path id="t-${k}" d="${x.terra}"/>`).join('');
   mat=m;CAP=DATI[m.id].c;FOTO=DATI[m.id].f}
@@ -213,11 +213,11 @@ function comandi(msg){
   $('lettore').hidden=!asc.on;$('giu').hidden=asc.on||pos===blocchi.length;$('lettura').classList.toggle('ascolto',asc.on);
   $('pausa').classList.toggle('ferma',asc.pausa);$('pausa').setAttribute('aria-label',asc.pausa?'Riprendi la lettura':'Metti in pausa');$('vel').textContent=String(st.vel||1).replace('.',',')+'×';$('msg').textContent=msg||'';$('msg').hidden=!msg;
 }
-function ferma(){if(!asc.on)return;asc.on=false;asc.giro++;VOCE.cancel();asc.blocco?.classList.remove('ora');asc.blocco=null;clearInterval(asc.guardia);sveglio(false);comandi()}
-function pausa(msg){asc.pausa=true;asc.giro++;VOCE.cancel();sveglio(false);comandi(msg)}
+function ferma(){if(!asc.on)return;asc.on=false;asc.giro++;zitto();asc.blocco?.classList.remove('ora');asc.blocco=null;clearInterval(asc.guardia);sveglio(false);comandi()}
+function pausa(msg){asc.pausa=true;asc.giro++;zitto();sveglio(false);comandi(msg)}
 function dire(attesa){
   const io=++asc.giro,x=asc.pezzi[asc.i];if(!x)return leggiBlocco(dopo(asc.k,1));
-  if(x.tappa!==undefined&&asc.tappa!==x.tappa){asc.tappa=x.tappa;carta(asc.blocco,blocchi[asc.k].b[1],x.tappa,CAP[corrente]);if(pos-1===asc.k)tappa=Math.max(tappa,x.tappa)}
+  mostraTappa(x.tappa);
   const u=asc.u=new SpeechSynthesisUtterance(x.t);u.lang=vox?.lang||'it-IT';if(vox)u.voice=vox;u.rate=st.vel||1;
   u.onstart=()=>{if(io===asc.giro){asc.inizio=performance.now();asc.ultimo=asc.inizio}};
   u.onboundary=()=>{asc.ultimo=performance.now()};
@@ -227,41 +227,67 @@ function dire(attesa){
   const via=()=>{if(io!==asc.giro)return;asc.inizio=asc.ultimo=performance.now();VOCE.resume();VOCE.speak(u)};
   if(attesa)setTimeout(via,90);else via();
 }
-function leggiBlocco(k,attesa){
-  asc.blocco?.classList.remove('ora');
-  if(k>=blocchi.length){while(pos<blocchi.length)aggiungi();if(!st.cap[corrente]?.letto)segna(corrente,{pos});ferma();barra();blocchi.at(-1).el.scrollIntoView({block:'center',behavior:dolce()});return}
-  asc.k=k;asc.i=0;asc.tappa=undefined;const c=CAP[corrente];
-  if(k<0){asc.blocco=$('testata');asc.pezzi=frasi(c.titolo+(/[.?!]$/.test(c.titolo)?' ':'. ')+c.sotto).map(t=>({t}))}
-  else{if(pos<=k){while(pos<=k)aggiungi();barra();if(!st.cap[corrente]?.letto)segna(corrente,{pos})}
-    const {b,el:e}=blocchi[k];asc.blocco=e;if(e.tagName==='DETAILS')e.open=true;
-    if(b[0]==='mappa')asc.pezzi=b[1].flatMap((s,j)=>frasi(testoDi(el('p','',ricco(s.t,c)))).map(t=>({t,tappa:j})));
-    else asc.pezzi=(b[0]==='curio'?[{t:'Lo sapevi?'}]:[]).concat(frasi(testoDi(e)).map(t=>({t})))}
-  asc.blocco.classList.add('ora');
-  const r=asc.blocco.getBoundingClientRect();scrollBy({top:r.height>innerHeight*.55?r.top-84:r.top-innerHeight*.25,behavior:dolce()});
-  dire(attesa);
+// Le frasi di un blocco; per le mappe ogni frase porta il numero della sua tappa. k=-1 è il titolo.
+function pezziDi(k){
+  const c=CAP[corrente];if(k<0)return frasi(c.titolo+(/[.?!]$/.test(c.titolo)?' ':'. ')+c.sotto).map(t=>({t}));
+  const {b,el:e}=blocchi[k];if(e.tagName==='DETAILS')e.open=true;
+  if(b[0]==='mappa')return b[1].flatMap((s,j)=>frasi(testoDi(el('p','',ricco(s.t,c)))).map(t=>({t,tappa:j})));
+  return (b[0]==='curio'?[{t:'Lo sapevi?'}]:[]).concat(frasi(testoDi(e)).map(t=>({t})));
 }
+// Apre il capitolo fino al blocco k, lo evidenzia e lo porta sullo schermo.
+function evidenzia(k){
+  asc.blocco?.classList.remove('ora');asc.k=k;asc.tappa=undefined;
+  if(pos<=k){while(pos<=k)aggiungi();barra();if(!st.cap[corrente]?.letto)segna(corrente,{pos})}
+  asc.blocco=k<0?$('testata'):blocchi[k].el;asc.blocco.classList.add('ora');
+  const r=asc.blocco.getBoundingClientRect();scrollBy({top:r.height>innerHeight*.55?r.top-84:r.top-innerHeight*.25,behavior:dolce()});
+}
+function mostraTappa(n){if(n===undefined||asc.tappa===n)return;asc.tappa=n;carta(asc.blocco,blocchi[asc.k].b[1],n,CAP[corrente]);if(pos-1===asc.k)tappa=Math.max(tappa,n)}
+function finita(){while(pos<blocchi.length)aggiungi();if(!st.cap[corrente]?.letto)segna(corrente,{pos});ferma();barra();blocchi.at(-1).el.scrollIntoView({block:'center',behavior:dolce()})}
+function leggiBlocco(k,attesa){if(k>=blocchi.length)return finita();evidenzia(k);asc.i=0;asc.pezzi=pezziDi(k);dire(attesa)}
+
+// Registrazione: se il capitolo ha il suo mp3 si ascolta quello; DATI.audio dice a che secondo comincia ogni blocco.
+const NASTRO=new Audio();NASTRO.preload='none';
+const zitto=()=>{if(asc.nastro)NASTRO.pause();else VOCE?.cancel()};
+const punto=k=>{const s=asc.nastro[1],i=s.findIndex(x=>x[0]>=k);return i<0?s.length:i};
+function segui(){if(!asc.on||!asc.nastro||NASTRO.seeking)return;const s=asc.nastro[1],t=NASTRO.currentTime+.15;let i=s.length-1;while(i>0&&s[i][2]>t)i--;
+  if(i===asc.seg)return;asc.seg=i;if(s[i][0]!==asc.k||!asc.blocco)evidenzia(s[i][0]);mostraTappa(s[i][1]<0?undefined:s[i][1])}
+function vaiA(i){const s=asc.nastro[1];if(i>=s.length)return finita();const x=s[i];asc.seg=i;evidenzia(x[0]);mostraTappa(x[1]<0?undefined:x[1]);
+  if(NASTRO.readyState>0)NASTRO.currentTime=x[2];else NASTRO.addEventListener('loadedmetadata',()=>{NASTRO.currentTime=x[2]},{once:true})}
+const suona=()=>{NASTRO.playbackRate=NASTRO.defaultPlaybackRate=st.vel||1;const io=asc.giro;NASTRO.play().catch(e=>{if(io===asc.giro&&asc.on&&e.name!=='AbortError')pausa(navigator.onLine===false?'Per ascoltare questo capitolo serve internet.':'Tocca di nuovo il pulsante per far partire la voce.')})};
+NASTRO.ontimeupdate=NASTRO.onseeked=segui;NASTRO.onended=()=>{if(asc.on&&asc.nastro)finita()};
+NASTRO.onerror=()=>{if(asc.on&&asc.nastro&&!asc.pausa)pausa('La registrazione non si carica. Controlla la connessione e riprova.')};
+// Comandi della schermata di blocco e delle cuffie.
+NASTRO.onpause=()=>{if(asc.on&&asc.nastro&&!asc.pausa&&!NASTRO.ended)pausa()};NASTRO.onplay=()=>{if(asc.on&&asc.nastro&&asc.pausa){asc.pausa=false;sveglio(true);comandi()}};
+function copertina(){const m=navigator.mediaSession;if(!m||!window.MediaMetadata)return;try{m.metadata=new MediaMetadata({title:DOVE[corrente].x[1],artist:DOVE[corrente].m.nome,album:'Manualele di sopravvivenza',artwork:[{src:'icona-512.png',sizes:'512x512',type:'image/png'}]});
+  for(const [a,f] of [['play',()=>riprendi()],['pause',()=>pausa()],['previoustrack',()=>$('indietro').click()],['nexttrack',()=>$('avantiv').click()]])m.setActionHandler(a,f)}catch{}}
+function ascoltaNastro(k){
+  const id=corrente;if(asc.id!==id||NASTRO.error){asc.id=id;NASTRO.src=`audio/${id}.mp3`}
+  asc.on=true;asc.pausa=false;asc.blocco=null;vaiA(k<0?0:punto(k));suona();copertina();sveglio(true);comandi();
+}
+
 function ascolta(){
-  if(!VOCE||!window.SpeechSynthesisUtterance){$('avviso').textContent='Su questo dispositivo la lettura ad alta voce non è disponibile.';$('avviso').hidden=false;setTimeout(()=>$('avviso').hidden=true,6000);return}
   if(asc.on)return ferma();
-  scegliVoce();const altre=VOCE.getVoices().length;
+  asc.nastro=DATI.audio?.[corrente]||null;
+  if(!asc.nastro&&(!VOCE||!window.SpeechSynthesisUtterance)){$('avviso').textContent='Su questo dispositivo la lettura ad alta voce non è disponibile.';$('avviso').hidden=false;setTimeout(()=>$('avviso').hidden=true,6000);return}
   try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
   // Dall'inizio, oppure dal primo blocco visibile se il lettore è già più avanti.
   let k=-1;if(scrollY>260){k=blocchi.findIndex((x,i)=>x.el&&!saltato(i)&&x.el.getBoundingClientRect().bottom>110);if(k<0||pos===blocchi.length&&blocchi.at(-1).el.getBoundingClientRect().top<innerHeight*.6&&blocchi[k].b[0]==='ricorda')k=-1}
-  asc.on=true;asc.pausa=false;asc.falliti=0;const attesa=VOCE.speaking||VOCE.pending;if(attesa)VOCE.cancel();
+  if(asc.nastro)return ascoltaNastro(k);
+  scegliVoce();const altre=VOCE.getVoices().length;asc.on=true;asc.pausa=false;asc.falliti=0;const attesa=VOCE.speaking||VOCE.pending;if(attesa)VOCE.cancel();
   leggiBlocco(k,attesa);sveglio(true);comandi(altre&&!vox?'Manca una voce italiana: aggiungila nelle impostazioni del dispositivo.':'');
   // Se la voce si blocca (schermo spento, telefonata, altra app) riprende dalla stessa frase quando si torna qui.
   clearInterval(asc.guardia);asc.guardia=setInterval(()=>{if(!asc.on||asc.pausa||document.hidden||VOCE.speaking||VOCE.pending||performance.now()-asc.ultimo<2000)return;
     if(++asc.falliti>3)return pausa('La lettura si è fermata. Tocca il pulsante per riprendere.');dire()},1000);
 }
-const riprendi=()=>{asc.pausa=false;asc.falliti=0;comandi();sveglio(true);dire()};
-const salta=k=>{asc.giro++;VOCE.cancel();asc.pausa=false;asc.falliti=0;comandi();sveglio(true);leggiBlocco(k,true)};
+const riprendi=()=>{asc.pausa=false;asc.falliti=0;comandi();sveglio(true);if(asc.nastro){if(NASTRO.error){NASTRO.load();vaiA(asc.seg)}suona()}else dire()};
+const salta=k=>{if(asc.nastro){asc.pausa=false;vaiA(k<0?0:punto(k));if(asc.on){suona();sveglio(true);comandi()}return}asc.giro++;VOCE.cancel();asc.pausa=false;asc.falliti=0;comandi();sveglio(true);leggiBlocco(k,true)};
 $('cuffia').onclick=ascolta;$('chiudi').onclick=ferma;
 $('pausa').onclick=()=>asc.pausa?riprendi():pausa();
-$('indietro').onclick=()=>salta(asc.i>0||asc.k<0?asc.k:dopo(asc.k,-1));$('avantiv').onclick=()=>salta(dopo(asc.k,1));
-$('vel').onclick=()=>{const V=[1,1.2,1.4,.8];st.vel=V[(V.indexOf(st.vel||1)+1)%V.length];salva();if(!asc.pausa){asc.giro++;VOCE.cancel();dire(true)}comandi()};
+$('indietro').onclick=()=>salta((asc.nastro?NASTRO.currentTime-asc.nastro[1][punto(asc.k)][2]>2:asc.i>0)||asc.k<0?asc.k:dopo(asc.k,-1));$('avantiv').onclick=()=>salta(dopo(asc.k,1));
+$('vel').onclick=()=>{const V=[1,1.2,1.4,.8];st.vel=V[(V.indexOf(st.vel||1)+1)%V.length];salva();if(asc.nastro)NASTRO.playbackRate=NASTRO.defaultPlaybackRate=st.vel;else if(!asc.pausa){asc.giro++;VOCE.cancel();dire(true)}comandi()};
 // Sull'iPhone lo schermo spento ferma la voce: al ritorno si riprende dall'inizio della frase.
 const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1;
-document.addEventListener('visibilitychange',()=>{if(document.hidden||!asc.on||asc.pausa)return;sveglio(true);asc.falliti=0;if(IOS){asc.giro++;VOCE.cancel();dire(true)}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden||!asc.on||asc.pausa)return;if(asc.nastro){sveglio(true);return segui()}sveglio(true);asc.falliti=0;if(IOS){asc.giro++;VOCE.cancel();dire(true)}});
 addEventListener('pagehide',()=>VOCE?.cancel());
 
 // ---- Navigazione. Indirizzi: vuoto (casa), m-MATERIA, s-MATERIA-SEZIONE, id del capitolo.
