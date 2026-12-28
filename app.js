@@ -261,7 +261,7 @@ NASTRO.onpause=()=>{if(asc.on&&asc.nastro&&!asc.pausa&&!NASTRO.ended)pausa()};NA
 function copertina(){const m=navigator.mediaSession;if(!m||!window.MediaMetadata)return;try{m.metadata=new MediaMetadata({title:DOVE[corrente].x[1],artist:DOVE[corrente].m.nome,album:'Manualele di sopravvivenza',artwork:[{src:'icona-512.png',sizes:'512x512',type:'image/png'}]});
   for(const [a,f] of [['play',()=>riprendi()],['pause',()=>pausa()],['previoustrack',()=>$('indietro').click()],['nexttrack',()=>$('avantiv').click()]])m.setActionHandler(a,f)}catch{}}
 function ascoltaNastro(k){
-  const id=corrente;if(asc.id!==id||NASTRO.error){asc.id=id;NASTRO.src=`audio/${id}.mp3`}
+  const id=corrente;if(asc.id!==id||NASTRO.error){asc.id=id;NASTRO.src=`audio/${id}.mp3?${asc.nastro[0]}`}
   asc.on=true;asc.pausa=false;asc.blocco=null;vaiA(k<0?0:punto(k));suona();copertina();sveglio(true);comandi();
 }
 
