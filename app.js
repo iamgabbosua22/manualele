@@ -148,12 +148,12 @@ function apri(id){
   ferma();const c=CAP[id],s=st.cap[id]||{};corrente=id;pos=tappa=giuste=risposte=0;
   blocchi=c.parti.flatMap(([t,bb],i)=>[...(t?[['h',t]]:[]),...bb].map(b=>({b,parte:i})));const p=c.parti.length-1;blocchi.push({b:['fonti'],parte:p},{b:['fine'],parte:p});
   $('seg').innerHTML=c.parti.map(()=>'<i><b></b></i>').join('');const d=DOVE[id],K=c.copertina;
-  $('testo').innerHTML=`${K?.[0]==='#'?disegno(K.slice(1)).replace('<svg','<svg class="cop foto"'):K?`<img class="cop foto" src="${FOTO[K].f}" alt="${FOTO[K].c}">`:`<svg class="cop" viewBox="0 0 400 400" aria-hidden="true"><use href="#emb-${d.m.id}"/></svg>`}<p class="data">${c.quando} · ${c.minuti} minuti di lettura</p><div id="testata"><h1>${c.titolo}</h1><p class="sotto">${c.sotto}</p></div><button class="ascolta" data-ascolta>Ascolta il capitolo</button>${c.agg?`<p class="agg">Aggiornato al ${c.agg}</p>`:''}`;
+  $('testo').innerHTML=`${K?.[0]==='#'?disegno(K.slice(1)).replace('<svg','<svg class="cop foto"'):K?`<img class="cop foto" src="${FOTO[K].f}" alt="${FOTO[K].c}">`:`<svg class="cop" viewBox="0 0 400 400" aria-hidden="true"><use href="#emb-${d.m.id}"/></svg>`}<p class="data">${c.quando} · ${c.minuti} minuti di lettura</p><div id="testata"><h1>${c.titolo}</h1><p class="sotto">${c.sotto}</p></div><button class="ascolta" data-ascolta>Ascolta il capitolo</button><button class="daccapo" id="daccapo" data-daccapo hidden>Ascolta dall'inizio</button>${c.agg?`<p class="agg">Aggiornato al ${c.agg}</p>`:''}`;
   // Se il capitolo era a metà, si riapre dal punto in cui era rimasto.
   const fin=s.letto?1:Math.min(s.pos||1,blocchi.length);do aggiungi();while(pos<fin);
   if(st.ult!==id){st.ult=id;salva()}
   if(fin>1)$('testo').querySelectorAll('.nuovo').forEach(x=>x.classList.remove('nuovo'));
-  mostra('lettura');barra();
+  mostra('lettura');barra();tasto();
   if(fin>1){const e=blocchi[pos-1].el;e.scrollIntoView({block:'start'})}else scrollTo(0,0);
 }
 
@@ -213,8 +213,8 @@ function comandi(msg){
   $('lettore').hidden=!asc.on;$('giu').hidden=asc.on||pos===blocchi.length;$('lettura').classList.toggle('ascolto',asc.on);
   $('pausa').classList.toggle('ferma',asc.pausa);$('pausa').setAttribute('aria-label',asc.pausa?'Riprendi la lettura':'Metti in pausa');$('vel').textContent=String(st.vel||1).replace('.',',')+'×';$('msg').textContent=msg||'';$('msg').hidden=!msg;
 }
-function ferma(){if(!asc.on)return;asc.on=false;asc.giro++;zitto();asc.blocco?.classList.remove('ora');asc.blocco=null;clearInterval(asc.guardia);sveglio(false);comandi()}
-function pausa(msg){asc.pausa=true;asc.giro++;zitto();sveglio(false);comandi(msg)}
+function ferma(){if(!asc.on)return;if(asc.nastro&&asc.sec)segnaSecondo();asc.on=false;asc.rete=0;asc.giro++;zitto();asc.blocco?.classList.remove('ora');asc.blocco=null;clearInterval(asc.guardia);sveglio(false);comandi();tasto()}
+function pausa(msg){asc.pausa=true;asc.rete=0;if(asc.nastro)segnaSecondo();asc.giro++;zitto();sveglio(false);comandi(msg)}
 function dire(attesa){
   const io=++asc.giro,x=asc.pezzi[asc.i];if(!x)return leggiBlocco(dopo(asc.k,1));
   mostraTappa(x.tappa);
@@ -249,46 +249,87 @@ function leggiBlocco(k,attesa){if(k>=blocchi.length)return finita();evidenzia(k)
 const NASTRO=new Audio();NASTRO.preload='none';
 const zitto=()=>{if(asc.nastro)NASTRO.pause();else VOCE?.cancel()};
 const punto=k=>{const s=asc.nastro[1],i=s.findIndex(x=>x[0]>=k);return i<0?s.length:i};
-function segui(){if(!asc.on||!asc.nastro||NASTRO.seeking)return;const s=asc.nastro[1],t=NASTRO.currentTime+.15;let i=s.length-1;while(i>0&&s[i][2]>t)i--;
-  if(i===asc.seg)return;asc.seg=i;if(s[i][0]!==asc.k||!asc.blocco)evidenzia(s[i][0]);mostraTappa(s[i][1]<0?undefined:s[i][1])}
-function vaiA(i){const s=asc.nastro[1];if(i>=s.length)return finita();const x=s[i];asc.seg=i;evidenzia(x[0]);mostraTappa(x[1]<0?undefined:x[1]);
-  if(NASTRO.readyState>0)NASTRO.currentTime=x[2];else NASTRO.addEventListener('loadedmetadata',()=>{NASTRO.currentTime=x[2]},{once:true})}
-const suona=()=>{NASTRO.playbackRate=NASTRO.defaultPlaybackRate=st.vel||1;const io=asc.giro;NASTRO.play().catch(e=>{if(io===asc.giro&&asc.on&&e.name!=='AbortError')pausa(navigator.onLine===false?'Per ascoltare questo capitolo serve internet.':'Tocca di nuovo il pulsante per far partire la voce.')})};
-NASTRO.ontimeupdate=NASTRO.onseeked=segui;NASTRO.onended=()=>{if(asc.on&&asc.nastro)finita()};
-NASTRO.onerror=()=>{if(asc.on&&asc.nastro&&!asc.pausa)pausa('La registrazione non si carica. Controlla la connessione e riprova.')};
+// Il secondo raggiunto resta salvato (st.asc[id]): dopo un'interruzione, anche chiudendo l'app, si riparte da lì.
+function segnaSecondo(){if(!asc.nastro||asc.vai!=null)return;(st.asc??={})[asc.id]=Math.round(asc.sec*10)/10;asc.salvato=performance.now();salva()}
+const segmento=t=>{const s=asc.nastro[1];let i=s.length-1;while(i>0&&s[i][2]>t)i--;return i};
+function mostraSeg(i){const x=asc.nastro[1][i];asc.seg=i;if(x[0]!==asc.k||!asc.blocco)evidenzia(x[0]);mostraTappa(x[1]<0?undefined:x[1])}
+function segui(){if(!asc.on||!asc.nastro||asc.vai!=null||NASTRO.seeking||NASTRO.ended||NASTRO.error||NASTRO.readyState<2)return;
+  if(NASTRO.currentTime<1&&asc.sec>5)return; // un caricamento fallito riporta il tempo a zero: il secondo buono è quello che abbiamo
+  if(NASTRO.currentTime!==asc.sec){asc.sec=NASTRO.currentTime;asc.mosso=performance.now();if(asc.rete&&!NASTRO.paused){asc.rete=0;comandi()}if(!(asc.mosso-asc.salvato<4000))segnaSecondo()}
+  const i=segmento(asc.sec+.15);if(i!==asc.seg)mostraSeg(i)}
+function sposta(t){asc.sec=t;asc.mosso=performance.now();if(NASTRO.readyState>0&&!NASTRO.error){asc.vai=null;NASTRO.currentTime=t}else asc.vai=t}
+NASTRO.onloadedmetadata=()=>{if(asc.vai!=null){NASTRO.currentTime=asc.vai;asc.vai=null}};
+function vaiA(i){const s=asc.nastro[1];if(i>=s.length)return finita();asc.k=undefined;mostraSeg(i);sposta(s[i][2])}
+const suona=()=>{NASTRO.playbackRate=NASTRO.defaultPlaybackRate=st.vel||1;asc.mosso=performance.now();const io=asc.giro;NASTRO.play().catch(e=>{if(io===asc.giro&&asc.on&&!asc.pausa&&e.name==='NotAllowedError')pausa('Tocca il pulsante per riprendere da dove eri.')})};
+// Mentre si ascolta, il capitolo intero viene scaricato in memoria: da quel momento la rete può anche cadere.
+const indirizzo=id=>`audio/${id}.mp3?${DATI.audio[id][0]}`;
+let copia={};
+function dimentica(){copia.stop?.abort();if(copia.url)URL.revokeObjectURL(copia.url);copia={}}
+async function scarica(){
+  const id=asc.id;if(copia.id!==id)dimentica();if(copia.url||copia.stop)return;
+  const io=copia={id,stop:new AbortController()};let fermo;const batti=()=>{clearTimeout(fermo);fermo=setTimeout(()=>io.stop.abort(),10000)};
+  try{batti();const r=await fetch(indirizzo(id),{signal:io.stop.signal});if(!r.ok)throw 0;const l=r.body.getReader(),p=[];for(;;){batti();const {done,value}=await l.read();if(done)break;p.push(value)}
+    if(copia===io){io.url=URL.createObjectURL(new Blob(p,{type:'audio/mpeg'}));if(asc.rete)riattacca()}
+  }catch{}finally{clearTimeout(fermo);if(copia===io)io.stop=null}
+}
+// Continua dalla copia in memoria, dallo stesso secondo.
+function riattacca(){if(!asc.on||!asc.nastro||copia.id!==asc.id||!copia.url)return;const t=asc.vai??asc.sec;asc.rete=0;NASTRO.src=copia.url;asc.vai=t;asc.mosso=performance.now();comandi();if(!asc.pausa)suona()}
+// La rete è caduta: se il capitolo è già in memoria si continua, altrimenti si aspetta e si riprova.
+function caduta(){
+  if(!asc.on||!asc.nastro||asc.pausa||asc.rete)return;if(asc.vai==null)segnaSecondo();
+  if(copia.id===asc.id&&copia.url&&NASTRO.src!==copia.url)return riattacca();
+  asc.rete=performance.now();comandi('Connessione persa. La voce riprende da qui appena torna la rete.');scarica();
+}
+function riprova(){if(!asc.on||!asc.nastro||!asc.rete||asc.pausa)return;
+  // Dopo tre minuti non riparte più da sola: sarebbe una sorpresa.
+  if(performance.now()-asc.rete>180000)return pausa('Connessione persa. Tocca il pulsante per riprendere da dove eri.');scarica()}
+setInterval(()=>{if(!asc.on||!asc.nastro||asc.pausa)return;if(asc.rete)riprova();else if(!NASTRO.ended&&performance.now()-asc.mosso>5000)caduta()},2500);
+addEventListener('online',()=>{if(!asc.rete)return;if(copia.stop){copia.stop.abort();copia={}}riprova()});
+NASTRO.ontimeupdate=NASTRO.onseeked=segui;NASTRO.onplaying=()=>{if(!navigator.connection?.saveData)scarica()};
+NASTRO.onended=()=>{if(!asc.on||!asc.nastro)return;if(asc.nastro[0]-NASTRO.currentTime>3)return caduta();delete st.asc?.[asc.id];asc.sec=0;finita()};
+NASTRO.onerror=caduta;
 // Comandi della schermata di blocco e delle cuffie.
-NASTRO.onpause=()=>{if(asc.on&&asc.nastro&&!asc.pausa&&!NASTRO.ended)pausa()};NASTRO.onplay=()=>{if(asc.on&&asc.nastro&&asc.pausa){asc.pausa=false;sveglio(true);comandi()}};
+NASTRO.onpause=()=>{if(asc.on&&asc.nastro&&!asc.pausa&&!asc.rete&&!NASTRO.ended&&!NASTRO.error&&asc.vai==null)pausa()};NASTRO.onplay=()=>{if(asc.on&&asc.nastro&&asc.pausa){asc.pausa=false;sveglio(true);comandi()}};
 function copertina(){const m=navigator.mediaSession;if(!m||!window.MediaMetadata)return;try{m.metadata=new MediaMetadata({title:DOVE[corrente].x[1],artist:DOVE[corrente].m.nome,album:'Manualele di sopravvivenza',artwork:[{src:'icona-512.png',sizes:'512x512',type:'image/png'}]});
   for(const [a,f] of [['play',()=>riprendi()],['pause',()=>pausa()],['previoustrack',()=>$('indietro').click()],['nexttrack',()=>$('avantiv').click()]])m.setActionHandler(a,f)}catch{}}
-function ascoltaNastro(k){
-  const id=corrente;if(asc.id!==id||NASTRO.error){asc.id=id;NASTRO.src=`audio/${id}.mp3?${asc.nastro[0]}`}
-  asc.on=true;asc.pausa=false;asc.blocco=null;vaiA(k<0?0:punto(k));suona();copertina();sveglio(true);comandi();
+function ascoltaNastro(k,da){
+  const id=corrente;if(asc.id!==id||NASTRO.error){asc.id=id;NASTRO.src=copia.id===id&&copia.url||indirizzo(id)}
+  asc.on=true;asc.pausa=false;asc.rete=0;asc.blocco=null;asc.k=undefined;asc.salvato=performance.now();
+  if(da){const i=segmento(da);mostraSeg(i);sposta(Math.max(asc.nastro[1][i][2],da-1.5))}else vaiA(k<0?0:punto(k));
+  suona();copertina();sveglio(true);comandi();
 }
+// Il secondo da cui riprendere, se l'ascolto del capitolo era stato interrotto.
+const sospeso=id=>{const t=st.asc?.[id],a=DATI.audio?.[id];return a&&t>5&&t<a[0]-3?t:0};
+const minuti=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
+function tasto(){const b=$('testo').querySelector('.ascolta');if(!b)return;const t=sospeso(corrente);b.textContent=t?`Riprendi l'ascolto da ${minuti(t)}`:'Ascolta il capitolo';const d=$('daccapo');if(d)d.hidden=!t}
 
-function ascolta(){
+function ascolta(daccapo){
   if(asc.on)return ferma();
   asc.nastro=DATI.audio?.[corrente]||null;
   if(!asc.nastro&&(!VOCE||!window.SpeechSynthesisUtterance)){$('avviso').textContent='Su questo dispositivo la lettura ad alta voce non è disponibile.';$('avviso').hidden=false;setTimeout(()=>$('avviso').hidden=true,6000);return}
   try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
   // Dall'inizio, oppure dal primo blocco visibile se il lettore è già più avanti.
   let k=-1;if(scrollY>260){k=blocchi.findIndex((x,i)=>x.el&&!saltato(i)&&x.el.getBoundingClientRect().bottom>110);if(k<0||pos===blocchi.length&&blocchi.at(-1).el.getBoundingClientRect().top<innerHeight*.6&&blocchi[k].b[0]==='ricorda')k=-1}
-  if(asc.nastro)return ascoltaNastro(k);
+  if(asc.nastro){
+    // Si riprende dal secondo salvato se si parte dall'alto o se quel punto è sullo schermo.
+    const t=daccapo===true?0:sospeso(corrente),e=t&&blocchi[asc.nastro[1][segmento(t)][0]]?.el,r=e?.isConnected&&e.getBoundingClientRect();
+    return ascoltaNastro(daccapo===true?-1:k,t&&(k<0||r&&r.bottom>60&&r.top<innerHeight)?t:0)}
   scegliVoce();const altre=VOCE.getVoices().length;asc.on=true;asc.pausa=false;asc.falliti=0;const attesa=VOCE.speaking||VOCE.pending;if(attesa)VOCE.cancel();
   leggiBlocco(k,attesa);sveglio(true);comandi(altre&&!vox?'Manca una voce italiana: aggiungila nelle impostazioni del dispositivo.':'');
   // Se la voce si blocca (schermo spento, telefonata, altra app) riprende dalla stessa frase quando si torna qui.
   clearInterval(asc.guardia);asc.guardia=setInterval(()=>{if(!asc.on||asc.pausa||document.hidden||VOCE.speaking||VOCE.pending||performance.now()-asc.ultimo<2000)return;
     if(++asc.falliti>3)return pausa('La lettura si è fermata. Tocca il pulsante per riprendere.');dire()},1000);
 }
-const riprendi=()=>{asc.pausa=false;asc.falliti=0;comandi();sveglio(true);if(asc.nastro){if(NASTRO.error){NASTRO.load();vaiA(asc.seg)}suona()}else dire()};
-const salta=k=>{if(asc.nastro){asc.pausa=false;vaiA(k<0?0:punto(k));if(asc.on){suona();sveglio(true);comandi()}return}asc.giro++;VOCE.cancel();asc.pausa=false;asc.falliti=0;comandi();sveglio(true);leggiBlocco(k,true)};
-$('cuffia').onclick=ascolta;$('chiudi').onclick=ferma;
+const riprendi=()=>{asc.pausa=false;asc.falliti=0;comandi();sveglio(true);if(asc.nastro){asc.rete=0;if(NASTRO.error){if(copia.id===asc.id&&copia.url)return riattacca();const t=asc.vai??asc.sec;NASTRO.src=indirizzo(asc.id);asc.vai=t}suona()}else dire()};
+const salta=k=>{if(asc.nastro){asc.pausa=false;asc.rete=0;vaiA(k<0?0:punto(k));if(asc.on){suona();sveglio(true);comandi()}return}asc.giro++;VOCE.cancel();asc.pausa=false;asc.falliti=0;comandi();sveglio(true);leggiBlocco(k,true)};
+$('cuffia').onclick=()=>ascolta();$('chiudi').onclick=ferma;
 $('pausa').onclick=()=>asc.pausa?riprendi():pausa();
-$('indietro').onclick=()=>salta((asc.nastro?NASTRO.currentTime-asc.nastro[1][punto(asc.k)][2]>2:asc.i>0)||asc.k<0?asc.k:dopo(asc.k,-1));$('avantiv').onclick=()=>salta(dopo(asc.k,1));
+$('indietro').onclick=()=>salta((asc.nastro?asc.sec-asc.nastro[1][punto(asc.k)][2]>2:asc.i>0)||asc.k<0?asc.k:dopo(asc.k,-1));$('avantiv').onclick=()=>salta(dopo(asc.k,1));
 $('vel').onclick=()=>{const V=[1,1.2,1.4,.8];st.vel=V[(V.indexOf(st.vel||1)+1)%V.length];salva();if(asc.nastro)NASTRO.playbackRate=NASTRO.defaultPlaybackRate=st.vel;else if(!asc.pausa){asc.giro++;VOCE.cancel();dire(true)}comandi()};
 // Sull'iPhone lo schermo spento ferma la voce: al ritorno si riprende dall'inizio della frase.
 const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1;
-document.addEventListener('visibilitychange',()=>{if(document.hidden||!asc.on||asc.pausa)return;if(asc.nastro){sveglio(true);return segui()}sveglio(true);asc.falliti=0;if(IOS){asc.giro++;VOCE.cancel();dire(true)}});
-addEventListener('pagehide',()=>VOCE?.cancel());
+document.addEventListener('visibilitychange',()=>{if(document.hidden||!asc.on||asc.pausa)return;if(asc.nastro){sveglio(true);segui();return riprova()}sveglio(true);asc.falliti=0;if(IOS){asc.giro++;VOCE.cancel();dire(true)}});
+addEventListener('pagehide',()=>{VOCE?.cancel();if(asc.on&&asc.nastro)segnaSecondo()});
 
 // ---- Navigazione. Indirizzi: vuoto (casa), m-MATERIA, s-MATERIA-SEZIONE, id del capitolo.
 let vista=null,giro=0;const alt={};
@@ -316,6 +357,7 @@ document.addEventListener('click',e=>{
   if(d.leggi)vai(d.leggi);else if(d.mId)vai('m-'+d.mId);else if(d.cat)vai(`s-${mat.id}-${d.cat}`);else if('vai' in d)vai(d.vai);
   else if(d.salta)$('ep-'+d.salta).scrollIntoView({behavior:dolce()});
   else if('ascolta' in d)ascolta();
+  else if('daccapo' in d)ascolta(true);
   else if('inizio' in d){const v=corrente;if(!st.cap[v]?.letto)segna(v,{pos:0,risp:{}});apri(v)}
   else if('riprova' in d){$('attesa').textContent='Apro i capitoli…';rotta()}
   else if('chiudi' in d){$('installa').hidden=true;st.visto=1;salva()}
