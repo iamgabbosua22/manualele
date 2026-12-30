@@ -19,14 +19,12 @@
 [data-m=fisco]{--bg:#fff;--ink:#0a1a38;--soft:#4b5f82;--tint:#eaf1fc;--line:#c9d8ef;--por:#0d2f6b;--red:#1d5fd1;--err:#c23a22;--ok:#dcefe2;--okk:#1f6b42;--no:#fbe3dc;--hp:#d6e4fb;--go:#ffc24a;--gi:#0a1a38;--ib:#7f9cc9;--g0:#06183a;--g1:#174a9e;--g2:#4f8fe6;--g3:#050f26;--k1:#8db8f2;--k3:#e6effd;--k4:#d3e3fa;--cb:#eaf1fd;--cd:#b9cae6;--ch:#e3ebf8;--ct:#1450b8;--cs:#4b5f82}
 [data-m=tecnica]{--bg:#fff;--ink:#0b2624;--soft:#4a6663;--tint:#e8f3f0;--line:#c3dbd6;--por:#0b3b39;--red:#0c7568;--err:#c23a22;--ok:#dcefe2;--okk:#1f6b42;--no:#fbe3dc;--hp:#cfe9e4;--go:#ffc24a;--gi:#0b2624;--ib:#6fa39c;--g0:#072a29;--g1:#11625b;--g2:#4fa89c;--g3:#041716;--k1:#9fd6cb;--k3:#e6f4f1;--k4:#cfe6e1;--cb:#e8f3f0;--cd:#a9cbc5;--ch:#d5e7e3;--ct:#0c6459;--cs:#4a6663}
 [data-m=vendita]{--bg:#fff;--ink:#2a0d15;--soft:#74525a;--tint:#f9edef;--line:#e5c9cf;--por:#4a1020;--red:#9a1f40;--err:#b04a0c;--ok:#dcefe2;--okk:#1f6b42;--no:#fbe3dc;--hp:#f3d5db;--go:#ffc24a;--gi:#2a0d15;--ib:#b97c89;--g0:#2e0812;--g1:#8a2540;--g2:#c4586e;--g3:#1c060c;--k1:#f0b8c2;--k3:#fbeef0;--k4:#f0d6db;--cb:#f9edef;--cd:#dbb4bc;--ch:#eed9dd;--ct:#8c1f3c;--cs:#74525a}
-[data-m=meta]{--bg:#fff;--ink:#1b1038;--soft:#5f5580;--tint:#f1edfc;--line:#d6ccf0;--por:#2c1a5e;--red:#5636a8;--err:#b04a0c;--ok:#dcefe2;--okk:#1f6b42;--no:#fbe3dc;--hp:#ddd2f7;--go:#ffc24a;--gi:#1b1038;--ib:#9c89cf;--g0:#1b1038;--g1:#4a2f96;--g2:#8f6fdc;--g3:#120a2b;--k1:#d3c5f5;--k3:#f3effd;--k4:#e1d8f8;--cb:#f1edfc;--cd:#c5b6ea;--ch:#e4dcf7;--ct:#4a2f96;--cs:#5f5580}
 @media(prefers-color-scheme:dark){
 [data-m=casa]{--bg:#14180f;--ink:#f1f4ea;--soft:#b3bca3;--tint:#232a1a;--line:#414b32;--red:#b9cc85;--err:#ffab6b;--ok:#12372a;--okk:#7fd3a2;--no:#45201a}
 [data-m=storia],[data-m=cultura]{--bg:#1b0711;--ink:#f8eaf0;--soft:#c9a5b4;--tint:#33101f;--line:#532235;--red:#ff6d4d;--err:#ff6d4d;--sea:#12262f;--land:#4a2a33;--ok:#17382a;--okk:#7fd3a2;--no:#4a1814;--riv:#3d7488}
 [data-m=fisco]{--bg:#071226;--ink:#e9f1ff;--soft:#a3b8da;--tint:#10213f;--line:#243c66;--red:#7db0ff;--err:#ff8f73;--ok:#12372a;--okk:#7fd3a2;--no:#45201a}
 [data-m=tecnica]{--bg:#081a19;--ink:#e8f5f2;--soft:#a0bfba;--tint:#12302d;--line:#27504b;--red:#63cdbb;--err:#ff8f73;--ok:#12372a;--okk:#7fd3a2;--no:#45201a}
 [data-m=vendita]{--bg:#1a090e;--ink:#faeef0;--soft:#cfaab2;--tint:#331620;--line:#5a2b36;--red:#f293a6;--err:#ffab6b;--ok:#12372a;--okk:#7fd3a2;--no:#45201a}
-[data-m=meta]{--bg:#110b22;--ink:#f1edfb;--soft:#b9add8;--tint:#241a42;--line:#43336f;--red:#b8a2f8;--err:#ffab6b;--ok:#12372a;--okk:#7fd3a2;--no:#45201a}
 }
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Figtree,system-ui,sans-serif;overflow-x:hidden;overflow-x:clip;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
@@ -127,10 +125,11 @@ html{background:var(--bg)}
 .cerca{padding-top:24px}
 .materie{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px;padding-block:22px 60px}
 .mat{grid-column:span 2;display:flex;flex-direction:column;padding:0;text-align:left;border-radius:22px;overflow:hidden;background:var(--mb);color:var(--mi)}
+.mat:nth-child(-n+2){grid-column:span 3}
 .mat svg{width:100%;height:150px;padding:16px 0 0;display:block}.mat>span{display:block;padding:14px 20px 20px;width:100%}.mat h2{font-size:26px}
 .mat small{display:block;font-size:15px;line-height:1.4;margin:5px 0 14px}.mat b{font-size:15px}.mat u,.concluso u{display:block;height:8px;border-radius:4px;margin-top:7px;overflow:hidden}.mat u{background:var(--mt)}.mat u i,.concluso u i{display:block;height:100%;width:0;border-radius:4px}.mat u i{background:var(--mi)}
-[data-di=storia]{--mb:#4d0f2e;--mi:#fff;--mt:#fff4;--mc:#a3245a}[data-di=cultura]{--mb:#ff7a4f;--mi:#260a18;--mt:#260a1838;--mc:#b8380f}[data-di=fisco]{--mb:#123f8c;--mi:#fff;--mt:#fff4;--mc:#1d5fd1}[data-di=tecnica]{--mb:#0b4d49;--mi:#fff;--mt:#fff4;--mc:#0c7568}[data-di=vendita]{--mb:#8a2540;--mi:#fff;--mt:#fff4;--mc:#9a1f40}[data-di=meta]{--mb:#4a2f96;--mi:#fff;--mt:#fff4;--mc:#5636a8}
-@media(prefers-color-scheme:dark){[data-di=storia]{--mc:#f08ab3}[data-di=cultura]{--mc:#ff9470}[data-di=fisco]{--mc:#8ebaff}[data-di=tecnica]{--mc:#63cdbb}[data-di=vendita]{--mc:#f293a6}[data-di=meta]{--mc:#b8a2f8}}
+[data-di=storia]{--mb:#4d0f2e;--mi:#fff;--mt:#fff4;--mc:#a3245a}[data-di=cultura]{--mb:#ff7a4f;--mi:#260a18;--mt:#260a1838;--mc:#b8380f}[data-di=fisco]{--mb:#123f8c;--mi:#fff;--mt:#fff4;--mc:#1d5fd1}[data-di=tecnica]{--mb:#0b4d49;--mi:#fff;--mt:#fff4;--mc:#0c7568}[data-di=vendita]{--mb:#8a2540;--mi:#fff;--mt:#fff4;--mc:#9a1f40}
+@media(prefers-color-scheme:dark){[data-di=storia]{--mc:#f08ab3}[data-di=cultura]{--mc:#ff9470}[data-di=fisco]{--mc:#8ebaff}[data-di=tecnica]{--mc:#63cdbb}[data-di=vendita]{--mc:#f293a6}}
 .di{color:var(--mc,var(--red));font-weight:700}
 .hero .ind{margin-bottom:18px}
 /* spunta: la stessa casella nell'elenco e in fondo al capitolo */
@@ -148,7 +147,7 @@ html{background:var(--bg)}
 .concluso p{margin:12px 0 0}.concluso u{background:var(--bg)}.concluso u i{background:var(--okk)}
 .concluso button{display:block;width:100%;border:1px solid var(--okk);border-radius:16px;padding:12px;font-weight:700;margin-top:10px}.concluso p+button{margin-top:20px}.concluso button.p{background:var(--okk);color:var(--bg)}
 #testo.finito{padding-bottom:calc(40px + env(safe-area-inset-bottom,0px))}
-@media(max-width:680px){.materie{grid-template-columns:minmax(0,1fr);gap:12px}.mat{grid-column:auto;display:grid;grid-template-columns:104px minmax(0,1fr);align-items:center}.mat svg{height:104px;padding:14px 0 14px 14px}.mat>span{padding:16px 18px}.mat h2{font-size:23px}.mat small{margin:3px 0 10px;font-size:14px}
+@media(max-width:680px){.materie{grid-template-columns:minmax(0,1fr);gap:12px}.mat,.mat:nth-child(-n+2){grid-column:auto;display:grid;grid-template-columns:104px minmax(0,1fr);align-items:center}.mat svg{height:104px;padding:14px 0 14px 14px}.mat>span{padding:16px 18px}.mat h2{font-size:23px}.mat small{margin:3px 0 10px;font-size:14px}
 #principale .hero .w{grid-template-columns:minmax(0,1fr) 116px;padding-block:24px;gap:14px}#principale .hero svg{order:0;max-width:none}#principale .hero h1{font-size:clamp(28px,8.4vw,40px)}#principale .hero p{margin:10px 0 0;font-size:16px;line-height:1.45}}
 @media(max-width:480px){.era li.ok{grid-template-columns:minmax(0,1fr)}.top{padding-top:calc(8px + env(safe-area-inset-top,0px))}}
 /* ascolta */
